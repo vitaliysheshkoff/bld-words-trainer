@@ -1,16 +1,13 @@
-import { ref } from 'vue'
 import Papa from 'papaparse'
 import { MODES } from '@/constants/modes'
+import { parseAudioEdges } from '@/training/audioEdgesData'
 
 export const useTrainingData = () => {
-  const isLoading = ref(false)
-  const error = ref(null)
-
   /**
    * Fetches CSV data from URL
    */
-  const fetchCSV = async (url) => {
-    const response = await fetch(url)
+  const fetchCSV = async (url, options) => {
+    const response = await globalThis.fetch(url, options)
     if (!response.ok) {
       throw new Error(`HTTP error! Status: ${response.status}`)
     }
@@ -81,28 +78,15 @@ export const useTrainingData = () => {
    * Main function to load data for a specific mode
    */
   const loadData = async (mode, csvUrl) => {
-    isLoading.value = true
-    error.value = null
+    if (!csvUrl) throw new Error('The spreadsheet URL is missing.')
 
-    try {
-      const csvText = await fetchCSV(csvUrl)
-      const parsedData = await parseCSV(csvText)
+    const options = mode === MODES.AUDIO_EDGES ? { cache: 'no-cache' } : undefined
+    const csvText = await fetchCSV(csvUrl, options)
+    const parsedData = await parseCSV(csvText)
 
-      let processedData
-      if (mode === MODES.WORDS) {
-        processedData = processWordsData(parsedData)
-      } else {
-        processedData = processEdgesCorners(parsedData)
-      }
-
-      return processedData
-    } catch (err) {
-      error.value = err.message
-      console.error(`Error loading ${mode} data:`, err)
-      throw err
-    } finally {
-      isLoading.value = false
-    }
+    if (mode === MODES.WORDS) return processWordsData(parsedData)
+    if (mode === MODES.AUDIO_EDGES) return parseAudioEdges(parsedData)
+    return processEdgesCorners(parsedData)
   }
 
   /**
@@ -156,8 +140,6 @@ export const useTrainingData = () => {
   }
 
   return {
-    isLoading,
-    error,
     loadData,
     getRandomPair,
     parseValue

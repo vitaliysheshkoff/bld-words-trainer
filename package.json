@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@headlessui/vue": "^1.7.23",
+    "az": "0.2.3",
     "idb-keyval": "^6.2.2",
     "papaparse": "^5.5.3",
     "vue": "^3.5.22"

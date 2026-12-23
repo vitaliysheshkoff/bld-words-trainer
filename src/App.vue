@@ -1,10 +1,11 @@
 <script setup>
-import { computed, onBeforeMount, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { MODE_CONFIG, MODES } from '@/constants/modes'
 import { useTrainingData } from '@/composables/useTrainingData'
 import { useTheme } from '@/composables/useTheme'
 import { useSettings } from '@/composables/useSettings'
 import { useImageSearch } from '@/composables/useImageSearch'
+import { drawAudioEdgesRound } from '@/training/audioEdgesData'
 import MoonLightIcon from '@/components/icons/MoonLightIcon.vue'
 import MoonDarkIcon from '@/components/icons/MoonDarkIcon.vue'
 import FileExcelDarkIcon from '@/components/icons/FileExcelDarkIcon.vue'
@@ -20,7 +21,7 @@ const { settings } = useSettings()
 const isSettingsOpen = ref(false)
 
 // Training data management
-const { loadData, getRandomPair, parseValue, isLoading } = useTrainingData()
+const { loadData, getRandomPair, parseValue } = useTrainingData()
 
 // Image search
 const { fetchImageForWord, cancelFetch } = useImageSearch()
@@ -32,12 +33,14 @@ const imagesPreloaded = ref(false)
 const mainContainer = ref(null)
 
 // State
-const modeData = ref({
-  [MODES.WORDS]: null,
-  [MODES.EDGES]: null,
-  [MODES.CORNERS]: null
-})
+const dataRequests = new Map()
+let trainingData = []
+let wordsData = []
+let audioEdgesSentence
+const isLoading = ref(true)
+const loadError = ref('')
 const currentPair = ref('')
+const currentRound = ref(null)
 const currentWord = ref('')
 const currentAlgorithm = ref('')
 const showAnswer = ref(false)
@@ -45,9 +48,15 @@ const showAnswer = ref(false)
 // Computed
 const currentMode = computed(() => settings.value.currentMode)
 const currentConfig = computed(() => MODE_CONFIG[currentMode.value])
+const isAudioEdges = computed(() => currentMode.value === MODES.AUDIO_EDGES)
 const hasAlgorithm = computed(() => currentConfig.value.hasAlgorithm)
 const shouldShowAlgorithm = computed(() => hasAlgorithm.value && showAnswer.value && currentAlgorithm.value)
 const shouldShowWord = computed(() => currentWord.value && showAnswer.value)
+const currentSentence = computed(() => {
+  return showAnswer.value && currentRound.value
+    ? audioEdgesSentence.buildAudioEdgesSentence(currentRound.value)
+    : ''
+})
 const shouldShowImage = computed(
   () => settings.value.showImages && shouldShowWord.value && currentImageUrls.value.length > 0
 )
@@ -68,7 +77,7 @@ const preloadImages = async (quality) => {
   await Promise.all(
     imageUrls.map((url, index) => {
       return new Promise((resolve) => {
-        const img = new Image()
+        const img = new globalThis.Image()
         img.onload = () => {
           imagesLoaded.value[index] = true
           resolve()
@@ -111,44 +120,35 @@ watch(
   }
 )
 
-// Watch for mode changes
-watch(currentMode, async (newMode) => {
-  showAnswer.value = false
+const loadModeData = (mode) => {
+  const { csvUrl } = MODE_CONFIG[mode]
+  if (mode === MODES.AUDIO_EDGES) return loadData(mode, csvUrl)
 
-  // Always ensure words data is loaded (needed for edges/corners word lookup)
-  if (!modeData.value[MODES.WORDS]) {
-    await loadModeData(MODES.WORDS)
+  if (!dataRequests.has(mode)) {
+    const request = loadData(mode, csvUrl).catch((error) => {
+      dataRequests.delete(mode)
+      throw error
+    })
+    dataRequests.set(mode, request)
   }
-
-  // Load data for the new mode if needed
-  if (!modeData.value[newMode]) {
-    await loadModeData(newMode)
-  }
-
-  // Show first pair
-  showNextPair()
-})
-
-/**
- * Loads data for a specific mode if not already loaded
- */
-const loadModeData = async (mode) => {
-  if (modeData.value[mode]) return modeData.value[mode]
-
-  const config = MODE_CONFIG[mode]
-  const data = await loadData(mode, config.csvUrl)
-  modeData.value[mode] = data
-  return data
+  return dataRequests.get(mode)
 }
 
 /**
- * Shows the next random pair
+ * Starts the next round in the current mode
  */
-const showNextPair = () => {
-  const data = modeData.value[currentMode.value]
-  if (!data || data.length === 0) return
+const showNextRound = () => {
+  showAnswer.value = false
 
-  const randomPair = getRandomPair(data, currentMode.value)
+  if (isAudioEdges.value) {
+    currentRound.value = drawAudioEdgesRound(trainingData, {
+      hasAdverb: audioEdgesSentence.hasAudioEdgesAdverb
+    })
+    if (!currentRound.value) loadError.value = 'The sheet has too few compatible letter pairs.'
+    return
+  }
+
+  const randomPair = getRandomPair(trainingData, currentMode.value)
   if (!randomPair) return
 
   const { pair, value, firstLetter, secondLetter } = randomPair
@@ -158,8 +158,7 @@ const showNextPair = () => {
   // Pair is displayed as: secondLetter (from column) + firstLetter (from row)
   // For word lookup: find row with secondLetter, get column firstLetter
   let wordFromWordsTable = word
-  if (hasAlgorithm.value && modeData.value[MODES.WORDS]) {
-    const wordsData = modeData.value[MODES.WORDS]
+  if (hasAlgorithm.value) {
     const wordRow = wordsData.find((row) => row['first/second'] === secondLetter)
     if (wordRow && wordRow[firstLetter]) {
       wordFromWordsTable = wordRow[firstLetter]
@@ -169,20 +168,18 @@ const showNextPair = () => {
   currentPair.value = pair
   currentWord.value = wordFromWordsTable
   currentAlgorithm.value = algorithm
-  showAnswer.value = false
 }
 
 /**
  * Handles click/keypress to toggle answer or show next pair
  */
 const handleInteraction = (event) => {
-  // Prevent triggering on button/link clicks
-  if (event.target.closest('button, a')) return
+  if (event.target.closest('button, a') || event.repeat || isLoading.value || loadError.value) return
 
   if (!showAnswer.value) {
     showAnswer.value = true
   } else {
-    showNextPair()
+    showNextRound()
   }
 }
 
@@ -204,16 +201,8 @@ const handleSettingsClick = (event) => {
   isSettingsOpen.value = true
 }
 
-/**
- * Handles settings modal close
- */
-const handleSettingsClose = () => {
-  isSettingsOpen.value = false
-  // Restore focus to main container after a short delay to allow modal to close
-  setTimeout(() => {
-    mainContainer.value?.focus()
-  }, 100)
-}
+const focusTrainer = () => mainContainer.value?.focus()
+const restoreTrainerFocus = () => globalThis.requestAnimationFrame(focusTrainer)
 
 /**
  * Handles external link click
@@ -222,20 +211,44 @@ const handleLinkClick = (event) => {
   event.stopPropagation()
 }
 
-/**
- * Initialize app
- */
-onBeforeMount(async () => {
-  // Load words data (always needed)
-  await loadModeData(MODES.WORDS)
+watch(currentMode, async (mode, _, onCleanup) => {
+  let active = true
+  onCleanup(() => {
+    active = false
+  })
 
-  // Load current mode data if different from words
-  if (currentMode.value !== MODES.WORDS) {
-    await loadModeData(currentMode.value)
+  isLoading.value = true
+  loadError.value = ''
+  showAnswer.value = false
+  currentPair.value = ''
+  currentRound.value = null
+  currentWord.value = ''
+  currentAlgorithm.value = ''
+
+  try {
+    const [data, words, sentenceBuilder] = await Promise.all([
+      loadModeData(mode),
+      MODE_CONFIG[mode].hasAlgorithm ? loadModeData(MODES.WORDS) : [],
+      mode === MODES.AUDIO_EDGES
+        ? import('@/training/audioEdgesMorphology').then(({ loadAudioEdgesSentenceBuilder }) => {
+            return loadAudioEdgesSentenceBuilder()
+          })
+        : null
+    ])
+    if (!active) return
+
+    trainingData = data
+    wordsData = words
+    audioEdgesSentence = sentenceBuilder
+    showNextRound()
+  } catch (error) {
+    if (active) loadError.value = error.message
+  } finally {
+    if (active) isLoading.value = false
   }
+}, { immediate: true })
 
-  showNextPair()
-})
+onMounted(focusTrainer)
 </script>
 
 <template>
@@ -250,11 +263,26 @@ onBeforeMount(async () => {
     <!-- Main Content -->
     <div class="flex flex-col items-center justify-center gap-8 max-w-[90vw]">
       <div v-if="isLoading" class="text-2xl opacity-70">Loading...</div>
+      <p v-else-if="loadError" role="alert" class="m-0 text-center text-xl">{{ loadError }}</p>
       <template v-else>
         <!-- Letter Pair -->
-        <h1 class="text-7xl sm:text-8xl font-bold transition-colors duration-300 m-0">
+        <h1
+          v-if="currentRound"
+          :aria-label="currentRound.map((entry) => entry.pair).join(' ')"
+          class="m-0 flex flex-wrap justify-center gap-x-5 gap-y-2 text-4xl font-bold sm:text-6xl"
+        >
+          <span v-for="entry in currentRound" :key="entry.pair">{{ entry.pair }}</span>
+        </h1>
+        <h1 v-else class="text-7xl sm:text-8xl font-bold transition-colors duration-300 m-0">
           {{ currentPair }}
         </h1>
+
+        <h2
+          v-if="currentSentence"
+          class="m-0 max-w-3xl break-words text-center text-2xl font-semibold sm:text-4xl"
+        >
+          {{ currentSentence }}
+        </h2>
 
         <!-- Algorithm (shown first for edges/corners after reveal) -->
         <transition
@@ -348,6 +376,6 @@ onBeforeMount(async () => {
     </button>
 
     <!-- Settings Modal -->
-    <SettingsModal :is-open="isSettingsOpen" @close="handleSettingsClose" />
+    <SettingsModal :is-open="isSettingsOpen" @close="isSettingsOpen = false" @closed="restoreTrainerFocus" />
   </div>
 </template>

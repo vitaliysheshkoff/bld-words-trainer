@@ -20,7 +20,7 @@ defineProps({
     required: true
   }
 })
-const emit = defineEmits(['close'])
+const emit = defineEmits(['close', 'closed'])
 
 const { settings, updateSetting } = useSettings()
 
@@ -54,7 +54,7 @@ const qualityOptions = [
 </script>
 
 <template>
-  <TransitionRoot appear :show="isOpen" as="template">
+  <TransitionRoot appear :show="isOpen" as="template" @after-leave="emit('closed')">
     <Dialog as="div" @close="handleClose" class="relative z-50">
       <!-- Backdrop with animation -->
       <TransitionChild
