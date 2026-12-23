@@ -106,7 +106,7 @@ const qualityOptions = [
                     Training Mode
                   </label>
                   <Listbox :modelValue="settings.currentMode" @update:modelValue="handleModeChange">
-                    <div class="relative">
+                    <div>
                       <ListboxButton
                         class="relative w-full cursor-pointer rounded-xl bg-neutral-50 dark:bg-neutral-700 py-3 pl-4 pr-10 text-left shadow-sm hover:bg-neutral-100 dark:hover:bg-neutral-600 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500"
                       >
@@ -129,7 +129,7 @@ const qualityOptions = [
                         leave-to-class="opacity-0"
                       >
                         <ListboxOptions
-                          class="absolute z-10 mt-2 w-full overflow-hidden rounded-xl bg-white dark:bg-neutral-700 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none"
+                          class="mt-2 max-h-[min(14rem,40dvh)] w-full overflow-y-auto rounded-xl bg-white dark:bg-neutral-700 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none"
                         >
                           <ListboxOption
                             v-for="option in modeOptions"
@@ -206,7 +206,7 @@ const qualityOptions = [
                       Image Quality
                     </label>
                     <Listbox :modelValue="settings.imageQuality" @update:modelValue="handleQualityChange">
-                      <div class="relative mt-1">
+                      <div class="mt-1">
                         <ListboxButton
                           class="relative w-full cursor-pointer rounded-xl bg-neutral-50 dark:bg-neutral-700 py-2.5 pl-4 pr-10 text-left shadow-sm hover:bg-neutral-100 dark:hover:bg-neutral-600 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500"
                         >
@@ -229,7 +229,7 @@ const qualityOptions = [
                           leave-to-class="opacity-0"
                         >
                           <ListboxOptions
-                            class="absolute z-50 mt-2 w-full overflow-auto rounded-xl bg-white dark:bg-neutral-700 py-1 shadow-xl ring-1 ring-black ring-opacity-5 focus:outline-none max-h-60"
+                            class="mt-2 max-h-[min(14rem,40dvh)] w-full overflow-y-auto rounded-xl bg-white dark:bg-neutral-700 py-1 shadow-xl ring-1 ring-black ring-opacity-5 focus:outline-none"
                           >
                             <ListboxOption
                               v-for="option in qualityOptions"
