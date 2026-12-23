@@ -13,5 +13,17 @@ export default [
   },
   js.configs.recommended,
   ...pluginVue.configs['flat/essential'],
+  {
+    files: ['src/**/*.{js,vue}'],
+    languageOptions: {
+      globals: {
+        AbortController: 'readonly',
+        console: 'readonly',
+        document: 'readonly',
+        fetch: 'readonly',
+        localStorage: 'readonly'
+      }
+    }
+  },
   skipFormatting
 ]

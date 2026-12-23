@@ -71,7 +71,7 @@ const qualityOptions = [
 
       <!-- Modal container -->
       <div class="fixed inset-0 overflow-y-auto">
-        <div class="flex min-h-full items-center justify-center p-4">
+        <div class="safe-area-padding flex min-h-full items-center justify-center [--content-padding:1rem]">
           <TransitionChild
             as="template"
             enter="duration-300 ease-out"

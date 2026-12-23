@@ -190,7 +190,7 @@ const handleThemeToggle = (event) => {
   event.stopPropagation()
   toggleTheme()
   event.currentTarget.blur()
-  event.currentTarget.parentElement?.focus()
+  focusTrainer()
 }
 
 /**
@@ -254,14 +254,14 @@ onMounted(focusTrainer)
 <template>
   <div
     ref="mainContainer"
-    class="flex min-h-screen flex-col items-center justify-center cursor-pointer transition-colors duration-300 relative p-8 bg-neutral-100 text-neutral-900 dark:bg-neutral-900 dark:text-neutral-100 focus:outline-none"
+    class="trainer safe-area-padding relative flex flex-col items-center justify-center cursor-pointer text-neutral-900 dark:text-neutral-100 transition-colors duration-300 focus:outline-none [--content-padding:2rem]"
     tabindex="0"
     @click="handleInteraction"
     @keydown.space.prevent="handleInteraction"
     @keydown.enter.prevent="handleInteraction"
   >
     <!-- Main Content -->
-    <div class="flex flex-col items-center justify-center gap-8 max-w-[90vw]">
+    <div class="flex flex-col items-center justify-center gap-8 max-w-full">
       <div v-if="isLoading" class="text-2xl opacity-70">Loading...</div>
       <p v-else-if="loadError" role="alert" class="m-0 text-center text-xl">{{ loadError }}</p>
       <template v-else>
@@ -318,7 +318,7 @@ onMounted(focusTrainer)
           enter-from-class="opacity-0"
           leave-to-class="opacity-0"
         >
-          <div v-if="shouldShowImage" class="grid grid-cols-2 gap-4 w-[400px]">
+          <div v-if="shouldShowImage" class="grid grid-cols-2 gap-4 w-[400px] max-w-full">
             <div
               v-for="(imageUrl, index) in displayImageUrls"
               :key="`${imageUrl}-${index}`"
@@ -343,37 +343,38 @@ onMounted(focusTrainer)
       </template>
     </div>
 
-    <!-- External Link -->
-    <a
-      @click="handleLinkClick"
-      :href="currentConfig.sheetUrl"
-      class="absolute top-5 left-5 p-2.5 transition-opacity duration-200 hover:opacity-70"
-      target="_blank"
-      rel="noopener noreferrer"
-      :title="`Open ${currentConfig.label} sheet`"
-    >
-      <FileExcelDarkIcon v-if="currentTheme === 'dark'" class="w-8 h-8 block" />
-      <FileExcelLightIcon v-else class="w-8 h-8 block" />
-    </a>
+    <div class="trainer-controls pointer-events-none absolute flex justify-between">
+      <a
+        @click="handleLinkClick"
+        :href="currentConfig.sheetUrl"
+        class="pointer-events-auto p-2.5 transition-opacity duration-200 hover:opacity-70"
+        target="_blank"
+        rel="noopener noreferrer"
+        :title="`Open ${currentConfig.label} sheet`"
+      >
+        <FileExcelDarkIcon v-if="currentTheme === 'dark'" class="w-8 h-8 block" />
+        <FileExcelLightIcon v-else class="w-8 h-8 block" />
+      </a>
 
-    <!-- Theme Toggle -->
-    <button
-      @click="handleThemeToggle"
-      class="absolute top-5 right-5 bg-transparent border-none cursor-pointer p-2.5 transition-opacity duration-200 hover:opacity-70"
-      :aria-label="`Switch to ${currentTheme === 'dark' ? 'light' : 'dark'} theme`"
-    >
-      <MoonDarkIcon v-if="currentTheme === 'dark'" class="w-8 h-8 block" />
-      <MoonLightIcon v-else class="w-8 h-8 block" />
-    </button>
+      <div class="flex flex-row-reverse gap-2">
+        <button
+          @click="handleThemeToggle"
+          class="pointer-events-auto bg-transparent border-none cursor-pointer p-2.5 transition-opacity duration-200 hover:opacity-70"
+          :aria-label="`Switch to ${currentTheme === 'dark' ? 'light' : 'dark'} theme`"
+        >
+          <MoonDarkIcon v-if="currentTheme === 'dark'" class="w-8 h-8 block" />
+          <MoonLightIcon v-else class="w-8 h-8 block" />
+        </button>
 
-    <!-- Settings Button -->
-    <button
-      @click="handleSettingsClick"
-      class="absolute top-5 right-20 bg-transparent border-none cursor-pointer p-2.5 transition-opacity duration-200 hover:opacity-70"
-      aria-label="Open settings"
-    >
-      <SettingsIcon class="w-8 h-8 block" />
-    </button>
+        <button
+          @click="handleSettingsClick"
+          class="pointer-events-auto bg-transparent border-none cursor-pointer p-2.5 transition-opacity duration-200 hover:opacity-70"
+          aria-label="Open settings"
+        >
+          <SettingsIcon class="w-8 h-8 block" />
+        </button>
+      </div>
+    </div>
 
     <!-- Settings Modal -->
     <SettingsModal :is-open="isSettingsOpen" @close="isSettingsOpen = false" @closed="restoreTrainerFocus" />

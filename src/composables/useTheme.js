@@ -28,11 +28,9 @@ export const useTheme = () => {
   }
 
   watchEffect(() => {
-    if (currentTheme.value === 'dark') {
-      document.documentElement.classList.add('dark')
-    } else {
-      document.documentElement.classList.remove('dark')
-    }
+    const isDark = currentTheme.value === 'dark'
+    document.documentElement.classList.toggle('dark', isDark)
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isDark ? '#171717' : '#f5f5f5')
   })
 
   return {
